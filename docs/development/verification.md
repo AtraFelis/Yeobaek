@@ -2,6 +2,8 @@
 
 저장소 루트에서 Gradle Wrapper 9.1.0을 사용한다. JDK 17을 `JAVA_HOME`에 설정하고 Android SDK의 `platforms;android-36` 및 `build-tools;36.0.0`을 설치한다. `ANDROID_HOME`이나 로컬 `local.properties`의 `sdk.dir`에 SDK 경로를 지정한다. 최초 실행은 Gradle 배포본과 의존성을 내려받을 수 있는 환경에서 진행한다.
 
+격리 세션의 기본 Android 사용자 홈에 쓸 수 없으면 쓰기 가능한 디렉터리를 만들고 `ANDROID_USER_HOME`으로 지정한다. Gradle 사용자 홈도 격리할 때는 `GRADLE_USER_HOME`을 지정한다. 연결 테스트용 ADB 서버를 분리했다면 `adb devices`와 Gradle에서 같은 `ANDROID_ADB_SERVER_PORT`를 사용한다.
+
 | 작업 | Windows PowerShell | Linux와 macOS |
 | --- | --- | --- |
 | 표준 검증 | `./gradlew.bat verify` | `./gradlew verify` |

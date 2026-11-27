@@ -2,7 +2,7 @@
 
 - 변경 ID `CHG-20261127-level-3-verification-harness`
 - 기준 개정 `a78c534`
-- 상태 **구현 승인 · 구현 및 검증 대기**
+- 상태 **검증 중 · 로컬 독립 검증 통과 · 원격 검증 승인 대기**
 - 워크플로 [Full Flow](../../../docs/development/workflow.md#full-flow). Android 아키텍처, 사용 기록 접근·처리 및 비교 유효성 기준을 처음 정한다.
 - 선행 평가 [Level 1 통과](../../../docs/development/assessments/level-1-baseline.md#g1-독립-검증과-판정), [Level 2 최종 승인](../../../docs/development/assessments/level-2-independent-review.md#최종-승인-범위)
 
@@ -30,3 +30,5 @@
 | 원격 변경 승인 | 대기 | 별도 개발자 승인 | 원격 push, PR, CI 실행을 위한 원격 변경과 필수 검사 설정 |
 | Full Flow 최종 승인 및 Level 3 판정 | 대기 | 개발자에게 검증 증거와 확정할 범위를 제시 | 인수 결과, 독립 검증, G3 도메인 결함과 CI 차단 증거, 별도 개인정보 검증 및 남은 위험 |
 | 완료 및 동기화 | 대기 | 최종 승인된 범위와 증거 필요 | 기능 명세·관련 인덱스의 승인된 범위 반영과 변경 묶음 보관 |
+
+2026-11-27 독립 검증에서 로컬 G3 A·B·C를 통과했다. L3-01~04는 2·2·2·1점이다. 전체 G3는 원격 CI와 병합 차단의 미실행으로 NOT RUN이다. [독립 검증 기록](../../../docs/development/assessments/level-3-independent-review.md)
