@@ -2,7 +2,7 @@
 
 - 변경 ID `CHG-20261127-level-3-verification-harness`
 - 기준 개정 `a78c534`
-- 상태 **검증 중 · 로컬 독립 검증 통과 · 원격 검증 승인 대기**
+- 상태 **완료** · Level 3 최종 승인 · 명세 동기화 완료
 - 워크플로 [Full Flow](../../../docs/development/workflow.md#full-flow). Android 아키텍처, 사용 기록 접근·처리 및 비교 유효성 기준을 처음 정한다.
 - 선행 평가 [Level 1 통과](../../../docs/development/assessments/level-1-baseline.md#g1-독립-검증과-판정), [Level 2 최종 승인](../../../docs/development/assessments/level-2-independent-review.md#최종-승인-범위)
 
@@ -27,8 +27,10 @@
 | 단계 | 상태 | 승인자·일자·근거 | 적용 범위 |
 | --- | --- | --- | --- |
 | 제한된 구현 승인 | 승인 | 개발자, 2026-11-27(한국 시간). 상위 작업 대화의 명시 승인 및 Architect 전달 기록 | 기준 `a78c534`의 본 변경 묶음에 정한 Android 구현, 데이터 처리, 계산·표시 및 검증 계획 |
-| 원격 변경 승인 | 대기 | 별도 개발자 승인 | 원격 push, PR, CI 실행을 위한 원격 변경과 필수 검사 설정 |
-| Full Flow 최종 승인 및 Level 3 판정 | 대기 | 개발자에게 검증 증거와 확정할 범위를 제시 | 인수 결과, 독립 검증, G3 도메인 결함과 CI 차단 증거, 별도 개인정보 검증 및 남은 위험 |
-| 완료 및 동기화 | 대기 | 최종 승인된 범위와 증거 필요 | 기능 명세·관련 인덱스의 승인된 범위 반영과 변경 묶음 보관 |
+| 격리 원격 검증 | 승인 · 검증 완료 | 개발자, 2026-11-28(한국 시간). 작업 대화에서 원격 검증 1번 진행 승인 | 격리 브랜치 푸시, 임시 PR, Actions 실행, 임시 대상 브랜치 필수 검사. [원격 검증 기록](../../../docs/development/assessments/level-3-independent-review.md#후속-원격-검증--2026-11-28) |
+| `main` 필수 검사 적용 | 승인 · 설정 확인 | 개발자, 2026-11-28(한국 시간). 작업 대화에서 `main` 적용 승인 | GitHub Actions의 `verify`를 필수로 설정하고 도입 PR의 검사 통과를 확인했다. [적용 검증 기록](../../../docs/development/assessments/level-3-independent-review.md#main-필수-검사-적용--2026-11-28) |
+| 도입 PR 병합 | 완료 | 개발자, 2026-11-28(한국 시간). [PR #2 병합 기록](https://github.com/AtraFelis/Yeobaek/pull/2) | 원격 `main`의 `5435988`과 검증 후보의 파일 트리 일치. 워크플로와 필수 검사 설정 확인 |
+| Full Flow 최종 승인 및 Level 3 판정 | 승인 | 개발자, 2026-11-28(한국 시간). [최종 승인 근거](../../../docs/development/assessments/level-3-independent-review.md#최종-승인) | `5435988`의 제한된 F-01·F-08·F-11 동작과 Level 3 검증 체계. Android 13·14 실제 조회, 실제 주간 비교와 기록 저장·전송은 별도 결정 |
+| 완료 및 동기화 | 완료 | [반영 범위 및 명세 개정](tasks.md#명세-동기화) | 승인된 동작과 검증 근거를 기능 명세 및 인덱스에 반영하고 동일 변경 ID로 보관 |
 
-2026-11-27 독립 검증에서 로컬 G3 A·B·C를 통과했다. L3-01~04는 2·2·2·1점이다. 전체 G3는 원격 CI와 병합 차단의 미실행으로 NOT RUN이다. [독립 검증 기록](../../../docs/development/assessments/level-3-independent-review.md)
+2026-11-27 독립 검증에서 로컬 G3 A·B·C를 통과했고, 2026-11-28 격리 원격 검증에서 D를 통과했다. G3 PASS와 L3-01~04 각 2점을 근거로 개발자가 Level 3를 최종 승인했다. [검증 기록](../../../docs/development/assessments/level-3-independent-review.md)

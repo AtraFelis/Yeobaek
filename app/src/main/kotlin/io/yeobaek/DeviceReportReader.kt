@@ -18,8 +18,11 @@ internal class SelectedUsageQuery(packageName: String, val window: UsageWindow) 
     val packageNames = setOf(packageName)
     val kinds = setOf(EventKind.RESUMED, EventKind.PAUSED)
 
+    fun acceptsScope(packageName: String?, atMillis: Long) =
+        packageName in packageNames && atMillis in window.startMillis until window.endMillis
+
     fun accepts(packageName: String?, atMillis: Long, kind: EventKind?) =
-        packageName in packageNames && kind in kinds && atMillis in window.startMillis until window.endMillis
+        acceptsScope(packageName, atMillis) && kind in kinds
 }
 
 internal interface DeviceEvents {

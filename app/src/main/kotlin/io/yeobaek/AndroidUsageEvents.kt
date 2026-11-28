@@ -17,7 +17,7 @@ internal class AndroidUsageEvents(private val context: Context) : DeviceEvents {
     private val appOps = context.getSystemService(AppOpsManager::class.java)
     private val usageStats = context.getSystemService(UsageStatsManager::class.java)
 
-    @Suppress("DEPRECATION") // Android 15 exposes this check under its former name.
+    @Suppress("DEPRECATION") // Android 13–15 expose this check under its former name.
     override fun hasAccess(): Boolean = try {
         val mode = if (Build.VERSION.SDK_INT >= 36) {
             appOps.checkOpRawNoThrow(OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName, null)
@@ -41,29 +41,39 @@ internal class AndroidUsageEvents(private val context: Context) : DeviceEvents {
     @SuppressLint("MissingPermission")
     override fun readEvents(query: SelectedUsageQuery): List<UsageEvent>? {
         if (Thread.currentThread().isInterrupted) throw CancellationException()
-        val platformQuery = buildQuery(query)
-        val events = usageStats.queryEvents(platformQuery) ?: return null
+        val events = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            usageStats.queryEvents(buildQuery(query))
+        } else {
+            usageStats.queryEvents(query.window.startMillis, query.window.endMillis)
+        } ?: return null
         val event = Event()
         return buildList {
             while (events.getNextEvent(event)) {
                 if (Thread.currentThread().isInterrupted) throw CancellationException()
+                val timestamp = event.timeStamp
+                // Older Android versions return other packages in the same stream.
+                if (!query.acceptsScope(event.packageName, timestamp)) continue
                 val kind = when (event.eventType) {
                     Event.ACTIVITY_RESUMED -> EventKind.RESUMED
                     Event.ACTIVITY_PAUSED -> EventKind.PAUSED
-                    else -> null
+                    else -> continue
                 }
-                if (kind != null && query.accepts(event.packageName, event.timeStamp, kind)) {
-                    add(UsageEvent(event.timeStamp, event.className, kind))
+                if (kind in query.kinds) {
+                    add(UsageEvent(timestamp, event.className, kind))
                 }
             }
         }
     }
 
     companion object {
-        internal fun buildQuery(query: SelectedUsageQuery): UsageEventsQuery =
-            UsageEventsQuery.Builder(query.window.startMillis, query.window.endMillis)
+        internal fun buildQuery(query: SelectedUsageQuery): UsageEventsQuery {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                error("Package-scoped usage event queries require Android 15")
+            }
+            return UsageEventsQuery.Builder(query.window.startMillis, query.window.endMillis)
                 .setPackageNames(query.packageNames.single())
                 .setEventTypes(Event.ACTIVITY_RESUMED, Event.ACTIVITY_PAUSED)
                 .build()
+        }
     }
 }

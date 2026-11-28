@@ -5,6 +5,7 @@ import android.app.AppOpsManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -178,17 +179,6 @@ class MainActivity : Activity() {
             setPadding(space, space, space, space)
             isSaveEnabled = false
         }
-        picker = buildPicker()
-        val intro = TextView(this).apply { setText(R.string.screen_intro) }
-        val pickerLabel = TextView(this).apply {
-            labelFor = picker.id
-            setText(R.string.app_picker_label)
-        }
-        accessStatus = TextView(this).apply {
-            id = R.id.access_status
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        readButton = button(R.string.read_usage, R.id.read_usage) { readSelectedApp() }.apply { isEnabled = false }
         demoVariantButton = button(R.string.show_incomplete_demo, R.id.demo_variant) {
             showDemo(!includeMissingDemo)
         }.apply { visibility = View.GONE }
@@ -199,13 +189,7 @@ class MainActivity : Activity() {
             textSize = 28f
             isAccessibilityHeading = true
         })
-        content.addView(intro)
-        content.addView(pickerLabel)
-        content.addView(picker)
-        content.addView(TextView(this).apply { setText(R.string.access_explanation) })
-        content.addView(accessStatus)
-        content.addView(button(R.string.access_settings) { openSettings() })
-        content.addView(readButton)
+        addDeviceControls(content)
         content.addView(button(R.string.open_demo, R.id.open_demo) { showDemo(false) })
         content.addView(demoVariantButton)
         content.addView(closeButton)
@@ -222,6 +206,34 @@ class MainActivity : Activity() {
                 insets
             }
         }
+    }
+
+    private fun addDeviceControls(content: LinearLayout) {
+        picker = buildPicker()
+        accessStatus = TextView(this).apply {
+            id = R.id.access_status
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        readButton = button(R.string.read_usage, R.id.read_usage) { readSelectedApp() }.apply { isEnabled = false }
+        content.addView(TextView(this).apply { setText(R.string.screen_intro) })
+        content.addView(TextView(this).apply {
+            labelFor = picker.id
+            setText(R.string.app_picker_label)
+        })
+        content.addView(picker)
+        content.addView(TextView(this).apply {
+            id = R.id.access_explanation
+            setText(
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    R.string.access_explanation_legacy
+                } else {
+                    R.string.access_explanation
+                },
+            )
+        })
+        content.addView(accessStatus)
+        content.addView(button(R.string.access_settings) { openSettings() })
+        content.addView(readButton)
     }
 
     private fun buildPicker(): Spinner {
