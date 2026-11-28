@@ -100,9 +100,10 @@ data class UsagePeriod private constructor(
         }
 
         private fun syntheticDay(window: UsageWindow, date: LocalDate, records: List<DayUsage>): Measurement {
-            if (records.isEmpty()) return Measurement.Unmeasured(MeasurementReason.NO_RECORD)
+            if (records.isEmpty()) return Measurement.Complete(0)
             val measurement = records.singleOrNull()?.measurement
                 ?: return Measurement.Partial(null, MeasurementReason.INCOMPLETE_RECORD)
+            if (measurement is Measurement.Unmeasured) return Measurement.Complete(0)
             if (measurement is Measurement.Complete) {
                 val start = window.midnight(date)
                 val end = window.midnight(date.plusDays(1))
