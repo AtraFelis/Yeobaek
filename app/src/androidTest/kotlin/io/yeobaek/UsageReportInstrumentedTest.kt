@@ -1,0 +1,239 @@
+package io.yeobaek
+
+import android.app.usage.UsageEvents.Event
+import android.app.usage.UsageStatsManager
+import android.content.Intent
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.TextView
+import androidx.test.platform.app.InstrumentationRegistry
+import io.yeobaek.domain.DeviceUsage
+import io.yeobaek.domain.EventKind
+import io.yeobaek.domain.Measurement
+import io.yeobaek.domain.ObservedApp
+import io.yeobaek.domain.UsageEvent
+import io.yeobaek.domain.UsageWindow
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+
+class UsageReportInstrumentedTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+
+    // F-01-AC-001/002/005: this is the builder used by the production OS call.
+    @Test fun platformQueryContainsOnlyTheSelectedPackageAndLifecycleEventTypes() {
+        val window = UsageWindow(1_000, 5_000, ZoneId.of("Asia/Seoul"))
+        val query = AndroidUsageEvents.buildQuery(SelectedUsageQuery(SETTINGS_PACKAGE, window))
+        assertEquals(setOf(SETTINGS_PACKAGE), query.packageNames)
+        assertEquals(setOf(Event.ACTIVITY_RESUMED, Event.ACTIVITY_PAUSED), query.eventTypes.toSet())
+        assertEquals(window.startMillis, query.beginTimeMillis)
+        assertEquals(window.endMillis, query.endTimeMillis)
+    }
+
+    // F-01-AC-004, F-11-AC-001/002/003/004/005
+    @Test fun explicitDemoShowsComparisonThenDistinguishesZeroFromMissingCoverage() {
+        withActivity { activity ->
+            assertTrue(reportLines(activity).isEmpty())
+            tap(activity, R.id.open_demo)
+            val complete = reportLines(activity)
+            assertTrue(getString(R.string.synthetic_source) in complete)
+            assertTrue(getString(R.string.previous_period, "2026-11-09", "2026-11-15") in complete)
+            assertTrue(getString(R.string.current_period, "2026-11-16", "2026-11-22") in complete)
+            assertTrue(getString(R.string.report_zone, "Asia/Seoul") in complete)
+            assertEquals(2, complete.count { it == getString(R.string.complete_days, 7, 7) })
+            assertTrue(getString(R.string.daily_average, 10, 7) in complete)
+            assertTrue(getString(R.string.daily_average, 15, 7) in complete)
+            assertTrue(getString(R.string.comparison_totals, 70, 105) in complete)
+            assertTrue(getString(R.string.comparison_increase, 35) in complete)
+
+            tap(activity, R.id.demo_variant)
+            val incomplete = reportLines(activity)
+            assertTrue(getString(R.string.complete_days, 5, 7) in incomplete)
+            assertTrue(getString(R.string.daily_average, 11, 5) in incomplete)
+            assertTrue(incomplete.any { getString(R.string.complete_zero) in it })
+            assertTrue(incomplete.any { getString(R.string.reason_no_record) in it })
+            assertTrue(incomplete.any { getString(R.string.reason_incomplete_record) in it })
+            assertTrue(incomplete.any { getString(R.string.comparison_incomplete_weeks) in it })
+            assertFalse(getString(R.string.comparison_increase, 35) in incomplete)
+            assertFalse(getString(R.string.comparison_totals, 70, 105) in incomplete)
+
+            tap(activity, R.id.close_report)
+            assertTrue(reportLines(activity).isEmpty())
+        }
+    }
+
+    // F-01-AC-001/002/003/005, F-11-AC-002
+    @Test fun actualUsageAccessShowsOnlySelectedAppAndRevocationDropsSelectionAndResult() {
+        assumeTrue("This test changes an app-op and runs on an isolated emulator", shell("getprop ro.kernel.qemu").trim() == "1")
+        val launcher = shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+            .lineSequence()
+            .map(String::trim)
+            .last { '/' in it }
+            .substringBefore('/')
+        assertFalse(launcher == SETTINGS_PACKAGE)
+
+        setUsageAccess("ignore")
+        try {
+            withActivity { activity ->
+                assertEquals(getString(R.string.access_required), accessStatus(activity))
+                selectPackage(activity, SETTINGS_PACKAGE)
+                tap(activity, R.id.read_usage)
+                await("denied request is unmeasured") {
+                    reportLines(activity).any { getString(R.string.reason_access_required) in it }
+                }
+                assertFalse(reportLines(activity).any { getString(R.string.complete_zero) in it })
+
+                setUsageAccess("allow")
+                await("granted usage-access app-op is reflected in the screen") {
+                    accessStatus(activity) == getString(R.string.access_granted)
+                }
+                val started = System.currentTimeMillis()
+                shell("am start -W -a android.settings.SETTINGS")
+                SystemClock.sleep(500) // Allow the emulator to resume Settings before moving to Home.
+                shell("input keyevent KEYCODE_HOME")
+                SystemClock.sleep(500) // Give Home a resumed interval before bringing Yeobaek back.
+                shell("am start -W --activity-single-top -n " + context.packageName + "/.MainActivity")
+                await("original activity is back in the foreground") {
+                    onMain { activity.window.decorView.hasWindowFocus() }
+                }
+                assertTrue(reportLines(activity).isEmpty())
+
+                val zone = ZoneId.systemDefault()
+                await("both fixture packages generated real, separately scoped OS events") {
+                    val window = UsageWindow(started, System.currentTimeMillis(), zone)
+                    hasConfirmedPlatformUsage(SETTINGS_PACKAGE, window) && hasConfirmedPlatformUsage(launcher, window)
+                }
+                tap(activity, R.id.read_usage)
+                await("selected app report contains an observed interval and comparison hold") {
+                    val lines = reportLines(activity)
+                    getString(R.string.device_source) in lines && lines.any {
+                        getString(R.string.partial_under_minute) in it ||
+                            getString(R.string.partial_measurement, 1).substringBefore("1") in it
+                    } && lines.any { getString(R.string.comparison_device) in it }
+                }
+                val observed = reportLines(activity)
+                assertTrue(observed.any { SETTINGS_PACKAGE in it })
+                assertFalse(observed.any { launcher in it })
+                assertFalse(observed.any { getString(R.string.complete_zero) in it })
+
+                setUsageAccess("ignore")
+                await("revoking the app-op clears the old report and selection") {
+                    accessStatus(activity) == getString(R.string.access_revoked) &&
+                        reportLines(activity).isEmpty() &&
+                        onMain {
+                            activity.findViewById<Spinner>(R.id.app_picker).selectedItemPosition == 0 &&
+                                !activity.findViewById<Button>(R.id.read_usage).isEnabled
+                        }
+                }
+                assertFalse(SETTINGS_PACKAGE in accessStatus(activity))
+            }
+        } finally {
+            setUsageAccess("default")
+        }
+    }
+
+    private fun hasConfirmedPlatformUsage(packageName: String, window: UsageWindow): Boolean {
+        val stats = context.getSystemService(UsageStatsManager::class.java)
+        val query = AndroidUsageEvents.buildQuery(SelectedUsageQuery(packageName, window))
+        val result = stats.queryEvents(query)
+        assertNotNull(result)
+        val event = Event()
+        val events = buildList {
+            while (result!!.getNextEvent(event)) {
+                assertEquals(packageName, event.packageName)
+                val kind = when (event.eventType) {
+                    Event.ACTIVITY_RESUMED -> EventKind.RESUMED
+                    Event.ACTIVITY_PAUSED -> EventKind.PAUSED
+                    else -> throw AssertionError("The OS read included an unrequested event type")
+                }
+                assertTrue(event.timeStamp in window.startMillis until window.endMillis)
+                add(UsageEvent(event.timeStamp, event.className, kind))
+            }
+        }
+        return DeviceUsage.observed(ObservedApp(packageName, "OS fixture"), window, events).days.any {
+            (it.measurement as Measurement.Partial).observedMillis != null
+        }
+    }
+
+    private fun selectPackage(activity: MainActivity, packageName: String) {
+        onMain {
+            val picker = activity.findViewById<Spinner>(R.id.app_picker)
+            assertEquals(0, picker.selectedItemPosition)
+            val index = (1 until picker.count).single {
+                picker.getItemAtPosition(it).toString().endsWith(" (" + packageName + ")")
+            }
+            picker.setSelection(index)
+        }
+        await("explicit launcher selection enables the read button") {
+            onMain { activity.findViewById<Button>(R.id.read_usage).isEnabled }
+        }
+    }
+
+    private fun withActivity(block: (MainActivity) -> Unit) {
+        val intent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setClass(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val activity = instrumentation.startActivitySync(intent) as MainActivity
+        try {
+            instrumentation.waitForIdleSync()
+            block(activity)
+        } finally {
+            onMain { activity.finish() }
+            instrumentation.waitForIdleSync()
+        }
+    }
+
+    private fun tap(activity: MainActivity, viewId: Int) = onMain {
+        val button = activity.findViewById<Button>(viewId)
+        assertTrue(button.isEnabled)
+        assertTrue(button.performClick())
+    }
+
+    private fun reportLines(activity: MainActivity): List<String> = onMain {
+        val report = activity.findViewById<LinearLayout>(R.id.report_content)
+        (0 until report.childCount).map { (report.getChildAt(it) as TextView).text.toString() }
+    }
+
+    private fun accessStatus(activity: MainActivity): String = onMain {
+        activity.findViewById<TextView>(R.id.access_status).text.toString()
+    }
+
+    private fun getString(id: Int, vararg args: Any): String = context.getString(id, *args)
+
+    private fun setUsageAccess(mode: String) {
+        shell("appops set " + context.packageName + " GET_USAGE_STATS " + mode)
+    }
+
+    private fun shell(command: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(command))
+            .bufferedReader()
+            .use { it.readText() }
+
+    private fun await(description: String, predicate: () -> Boolean) {
+        val deadline = SystemClock.uptimeMillis() + 8_000
+        do {
+            if (predicate()) return
+            SystemClock.sleep(50)
+        } while (SystemClock.uptimeMillis() < deadline)
+        throw AssertionError(description)
+    }
+
+    private fun <T> onMain(block: () -> T): T {
+        var result: Result<T>? = null
+        instrumentation.runOnMainSync { result = runCatching(block) }
+        return checkNotNull(result).getOrThrow()
+    }
+
+    private companion object {
+        const val SETTINGS_PACKAGE = "com.android.settings"
+    }
+}

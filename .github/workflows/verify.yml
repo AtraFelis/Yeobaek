@@ -1,0 +1,64 @@
+name: Android verification
+
+on:
+  pull_request:
+    branches:
+      - main
+      - ci/sdlc-level-3-verification-base
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0"'
+      - name: Run standard verification
+        id: verify
+        run: |
+          chmod +x ./gradlew
+          ./gradlew verify --console=plain
+      - name: Summarize available unit test reports
+        if: ${{ failure() && steps.verify.outcome == 'failure' }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          reports = {
+              "Domain": Path("domain/build/test-results/test"),
+              "App": Path("app/build/test-results/testDebugUnitTest"),
+          }
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              print("### Unit test reports from failed verification", file=summary)
+              for label, directory in reports.items():
+                  total = [0, 0, 0, 0]
+                  try:
+                      files = list(directory.glob("TEST-*.xml"))
+                      if not files:
+                          print(f"- {label}: no JUnit XML report was produced.", file=summary)
+                          continue
+                      for report in files:
+                          suite = ElementTree.parse(report).getroot()
+                          if suite.tag != "testsuite":
+                              raise ValueError("Invalid JUnit root")
+                          for index, key in enumerate(("tests", "failures", "errors", "skipped")):
+                              total[index] += int(suite.attrib[key])
+                  except (ElementTree.ParseError, OSError, KeyError, ValueError):
+                      print(f"- {label}: JUnit XML report could not be read.", file=summary)
+                      continue
+                  tests, failures, errors, skipped = total
+                  print(f"- {label}: {tests} tests, {failures} failures, {errors} errors, {skipped} skipped.", file=summary)
+          PY

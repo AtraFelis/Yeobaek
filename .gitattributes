@@ -1,0 +1,12 @@
+# 텍스트는 Git에 LF로 저장하고 문서와 프로젝트 설정은 체크아웃에도 LF를 사용한다.
+* text=auto
+*.md text eol=lf
+*.json text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+*.gradle.kts text eol=lf
+gradle/wrapper/gradle-wrapper.properties text eol=lf
+gradle/wrapper/gradle-wrapper.jar binary

@@ -1,0 +1,36 @@
+{
+  "scripts": {
+    "status": {
+      "command": "git status --short"
+    },
+    "diff": {
+      "command": "git diff HEAD"
+    },
+    "check": {
+      "command": "git diff --check HEAD"
+    },
+    "build": {
+      "command": "./gradlew.bat :app:assembleDebug"
+    },
+    "test": {
+      "command": "./gradlew.bat :domain:test :app:testDebugUnitTest"
+    },
+    "lint": {
+      "command": "./gradlew.bat :app:lintDebug"
+    },
+    "verify": {
+      "command": "./gradlew.bat verify"
+    }
+  },
+  "metadataGeneration": {
+    "branchName": {
+      "instructions": "브랜치 이름은 다음 형식을 사용한다.\n\n<type>/<scope>-<short-description>\n\n허용하는 type:\n\n- feat: 신규 기능\n- fix: 버그 수정\n- docs: 문서 및 명세 변경\n- refactor: 기존 동작을 유지하는 구조 개선\n- test: 테스트 추가 및 수정\n- chore: 프로젝트 설정 및 유지보수\n- build: 빌드 및 의존성 변경\n- ci: CI/CD 변경\n- research: 연구 및 기술 조사\n\n영문 소문자와 kebab-case를 사용한다.\n작업의 목적을 명확하고 간결하게 표현한다.\n실제로 존재하지 않는 이슈 번호를 생성하지 않는다.\n브랜치 이름만 반환한다."
+    },
+    "commitMessage": {
+      "instructions": "Conventional Commits 형식을 사용한다.\n\n<type>(<scope>): <description>\n\n허용하는 type:\nfeat, fix, docs, refactor, test, chore,\nbuild, ci, perf, style, revert\n\n작성 규칙:\n- type과 scope는 영문 소문자로 작성한다.\n- description은 간결한 한국어로 작성한다.\n- scope는 변경된 기능, 도메인 또는 개발 체계를 나타낸다.\n- 실제 Git diff를 근거로 작성한다.\n- 여러 변경이 있다면 핵심 변경 목적을 우선한다.\n- 수행하지 않은 작업이나 검증을 포함하지 않는다.\n- 존재하지 않는 요구사항 ID나 이슈 번호를 생성하지 않는다.\n- 필요한 경우 본문에 변경 이유와 주요 변경 사항을 작성한다.\n- 제목 끝에 마침표를 붙이지 않는다."
+    },
+    "pullRequest": {
+      "instructions": "PR 제목과 본문은 한국어로 작성한다.\n\n제목은 Conventional Commits 형식을 사용한다.\n<type>(<scope>): <description>\n\n본문은 실제 변경 사항을 근거로 다음 구조를 사용한다.\n\n## 변경 목적\n변경이 필요한 이유와 해결하려는 문제를 설명한다.\n\n## 주요 변경 사항\n실제로 변경된 내용을 요약한다.\n\n## 관련 명세 및 근거\n관련 기능 명세, 제품 원칙, 연구 문서,\nADR 또는 변경 계획의 경로와 ID를 기록한다.\n해당 사항이 없다면 해당 없음으로 표시한다.\n\n## 검증 결과\n실행한 검증 명령과 확인 가능한 결과를 기록한다.\n실행하지 않은 검증은 미실행으로 표시한다.\n\n## 영향 범위 및 위험 요소\n기존 기능, 데이터, 개인정보, 아키텍처,\n사용자 경험에 미치는 영향을 설명한다.\n\n## 미결정 사항 및 후속 작업\n해결되지 않은 문제와 후속 작업을 기록한다.\n\n작성 원칙:\n- 실제 Git diff와 확인 가능한 근거에 기반한다.\n- 수행하지 않은 테스트를 통과했다고 작성하지 않는다.\n- 존재하지 않는 명세나 이슈를 생성하지 않는다.\n- 문서 변경은 문서 정합성 및 참조 경로 검증을 중심으로 작성한다.\n- 작은 변경은 간결하게 작성하고 관련 없는 항목은 해당 없음으로 표시한다.\n- 확인할 수 없는 사항은 미확인으로 표시한다.\n- PR 생성을 개발자 승인 또는 검증 완료로 간주하지 않는다."
+    }
+  }
+}
