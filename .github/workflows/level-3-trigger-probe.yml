@@ -1,0 +1,14 @@
+name: Isolated Level 3 trigger probe
+on:
+  push:
+    branches: [ci/sdlc-level-3-verification-probe]
+  pull_request:
+    branches: [ci/sdlc-level-3-verification-base]
+permissions:
+  contents: read
+jobs:
+  trigger-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: git --version
