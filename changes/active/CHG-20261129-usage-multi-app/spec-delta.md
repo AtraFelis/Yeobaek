@@ -1,6 +1,6 @@
 # 복수 앱 선택·조회 변경 명세
 
-- [변경 제안](proposal.md) · `CHG-20261129-usage-multi-app` · 검토 개정 `r1`
+- [변경 제안](proposal.md) · `CHG-20261129-usage-multi-app` · `r1` [구현 승인](proposal.md#승인-및-종료-기록)
 - 기준 `978b3e9` · [F-01 승인 범위](../../../docs/features/usage-tracking/spec.md#승인된-동작과-검증) · [F-08 승인 범위](../../../docs/features/pattern-analysis/spec.md#승인된-동작과-검증) · [F-11 승인 범위](../../../docs/features/progress-report/spec.md#승인된-동작과-검증)
 
 ## 요구사항 변경
