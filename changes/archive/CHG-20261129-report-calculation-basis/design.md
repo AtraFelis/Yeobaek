@@ -1,6 +1,6 @@
 # 리포트 집계 근거 설계
 
-- [변경 제안](proposal.md) · [변경 명세 r1](spec-delta.md)
+- [변경 제안](proposal.md) · [변경 명세 r1](spec-delta.md) · [검증 결과](tasks.md#검증-결과)
 
 ## 구현
 
