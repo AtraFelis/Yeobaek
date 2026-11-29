@@ -1,8 +1,11 @@
 package io.yeobaek
 
+import android.annotation.TargetApi
+import android.app.usage.UsageEvents
 import android.app.usage.UsageEvents.Event
 import android.app.usage.UsageStatsManager
 import android.content.Intent
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.widget.Button
@@ -10,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.filters.SdkSuppress
 import io.yeobaek.domain.DeviceUsage
 import io.yeobaek.domain.EventKind
 import io.yeobaek.domain.Measurement
@@ -29,6 +33,8 @@ class UsageReportInstrumentedTest {
     private val context = instrumentation.targetContext
 
     // F-01-AC-001/002/005: this is the builder used by the production OS call.
+    @SdkSuppress(minSdkVersion = 35)
+    @TargetApi(35)
     @Test fun platformQueryContainsOnlyTheSelectedPackageAndLifecycleEventTypes() {
         val window = UsageWindow(1_000, 5_000, ZoneId.of("Asia/Seoul"))
         val query = AndroidUsageEvents.buildQuery(SelectedUsageQuery(SETTINGS_PACKAGE, window))
@@ -42,6 +48,19 @@ class UsageReportInstrumentedTest {
     @Test fun explicitDemoShowsComparisonThenDistinguishesZeroFromMissingCoverage() {
         withActivity { activity ->
             assertTrue(reportLines(activity).isEmpty())
+            val explanation = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                R.string.access_explanation_legacy
+            } else {
+                R.string.access_explanation
+            }
+            onMain {
+                assertNotNull(activity.findViewById<Spinner>(R.id.app_picker))
+                assertFalse(activity.findViewById<Button>(R.id.read_usage).isEnabled)
+                assertEquals(
+                    getString(explanation),
+                    activity.findViewById<TextView>(R.id.access_explanation).text.toString(),
+                )
+            }
             tap(activity, R.id.open_demo)
             val complete = reportLines(activity)
             assertTrue(getString(R.string.synthetic_source) in complete)
@@ -106,11 +125,22 @@ class UsageReportInstrumentedTest {
                 }
                 assertTrue(reportLines(activity).isEmpty())
 
-                val zone = ZoneId.systemDefault()
-                await("both fixture packages generated real, separately scoped OS events") {
-                    val window = UsageWindow(started, System.currentTimeMillis(), zone)
-                    hasConfirmedPlatformUsage(SETTINGS_PACKAGE, window) && hasConfirmedPlatformUsage(launcher, window)
+                val window = UsageWindow(started, System.currentTimeMillis(), ZoneId.systemDefault())
+                val fixturePackages = setOf(SETTINGS_PACKAGE, launcher)
+                var expectedEvents = emptyList<UsageEvent>()
+                await("both fixture packages generated confirmed usage intervals") {
+                    val fixtureEvents = platformFixtureEvents(fixturePackages, window)
+                    expectedEvents = fixtureEvents[SETTINGS_PACKAGE].orEmpty()
+                    fixturePackages.all { packageName ->
+                        DeviceUsage.observed(
+                            ObservedApp(packageName, "OS fixture"),
+                            window,
+                            fixtureEvents[packageName].orEmpty(),
+                        ).days.any { (it.measurement as Measurement.Partial).observedMillis != null }
+                    }
                 }
+                val device = AndroidUsageEvents(context)
+                assertEquals(expectedEvents, device.readEvents(SelectedUsageQuery(SETTINGS_PACKAGE, window)))
                 tap(activity, R.id.read_usage)
                 await("selected app report contains an observed interval and comparison hold") {
                     val lines = reportLines(activity)
@@ -140,27 +170,51 @@ class UsageReportInstrumentedTest {
         }
     }
 
-    private fun hasConfirmedPlatformUsage(packageName: String, window: UsageWindow): Boolean {
+    private fun platformFixtureEvents(
+        packages: Set<String>,
+        window: UsageWindow,
+    ): Map<String, List<UsageEvent>> {
         val stats = context.getSystemService(UsageStatsManager::class.java)
-        val query = AndroidUsageEvents.buildQuery(SelectedUsageQuery(packageName, window))
-        val result = stats.queryEvents(query)
-        assertNotNull(result)
-        val event = Event()
-        val events = buildList {
-            while (result!!.getNextEvent(event)) {
-                assertEquals(packageName, event.packageName)
-                val kind = when (event.eventType) {
-                    Event.ACTIVITY_RESUMED -> EventKind.RESUMED
-                    Event.ACTIVITY_PAUSED -> EventKind.PAUSED
-                    else -> throw AssertionError("The OS read included an unrequested event type")
-                }
-                assertTrue(event.timeStamp in window.startMillis until window.endMillis)
-                add(UsageEvent(event.timeStamp, event.className, kind))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            return packages.associateWith { packageName ->
+                val query = AndroidUsageEvents.buildQuery(SelectedUsageQuery(packageName, window))
+                collectFixtureEvents(stats.queryEvents(query), setOf(packageName), window, scoped = true)
+                    .getValue(packageName)
             }
         }
-        return DeviceUsage.observed(ObservedApp(packageName, "OS fixture"), window, events).days.any {
-            (it.measurement as Measurement.Partial).observedMillis != null
+        val result = stats.queryEvents(window.startMillis, window.endMillis)
+        return collectFixtureEvents(result, packages, window)
+    }
+
+    private fun collectFixtureEvents(
+        result: UsageEvents?,
+        packages: Set<String>,
+        window: UsageWindow,
+        scoped: Boolean = false,
+    ): Map<String, List<UsageEvent>> {
+        assertNotNull(result)
+        val event = Event()
+        val events = packages.associateWith { mutableListOf<UsageEvent>() }
+        while (result!!.getNextEvent(event)) {
+            val packageEvents = events[event.packageName]
+            if (scoped) {
+                assertNotNull("The OS returned an unrequested package", packageEvents)
+                assertTrue(event.timeStamp in window.startMillis until window.endMillis)
+            }
+            if (packageEvents == null) continue
+            val kind = when (event.eventType) {
+                Event.ACTIVITY_RESUMED -> EventKind.RESUMED
+                Event.ACTIVITY_PAUSED -> EventKind.PAUSED
+                else -> {
+                    assertFalse("The OS returned an unrequested event type", scoped)
+                    continue
+                }
+            }
+            if (event.timeStamp in window.startMillis until window.endMillis) {
+                packageEvents.add(UsageEvent(event.timeStamp, event.className, kind))
+            }
         }
+        return events
     }
 
     private fun selectPackage(activity: MainActivity, packageName: String) {

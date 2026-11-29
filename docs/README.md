@@ -5,6 +5,7 @@
 - [에이전트 작업 지침](../AGENTS.md), [Level 1 평가 기록](development/assessments/level-1-baseline.md)
 - [기능 명세와 변경 관리](development/specification-guide.md), [적응형 개발 워크플로](development/workflow.md), [변경 기록](../changes/README.md)
 - [Level 2 자체 평가](development/assessments/level-2-baseline.md), [Level 2 독립 검증](development/assessments/level-2-independent-review.md)
+- [Level 3 독립 검증 및 최종 승인](development/assessments/level-3-independent-review.md)
 
 ## 서비스 목표
 

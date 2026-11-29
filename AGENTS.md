@@ -9,7 +9,7 @@ Yeobaek은 SNS 사용을 조절하기 어렵다고 느끼는 사람이 자신의
 - [기능 문서 인덱스](docs/features/README.md#기능별-문서)에서 관련 기획 초안, 의존성, 검토 항목을 찾는다.
 - [연구 인덱스](docs/research/README.md)와 [근거 매핑](docs/research/evidence-map.md)에서 연구 확인 상태와 기능 적용 가설을 확인한다.
 - 명세 작성이나 변경에는 [기능 명세와 변경 관리 가이드](docs/development/specification-guide.md)와 [적응형 개발 워크플로](docs/development/workflow.md)를 사용하고, 진행 중인 변경과 보관 이력은 [변경 기록](changes/README.md)에서 찾는다.
-- 개발 성숙도 평가에는 [평가 기준](docs/development/ai-native-sdlc-maturity-rubric.md), [Level 1 평가 기록](docs/development/assessments/level-1-baseline.md), [Level 2 독립 검증](docs/development/assessments/level-2-independent-review.md)을 사용한다.
+- 개발 성숙도 평가에는 [평가 기준](docs/development/ai-native-sdlc-maturity-rubric.md), [Level 1 평가 기록](docs/development/assessments/level-1-baseline.md), [Level 2 독립 검증](docs/development/assessments/level-2-independent-review.md), [Level 3 독립 검증 및 최종 승인](docs/development/assessments/level-3-independent-review.md)을 사용한다.
 
 ## 작업 원칙
 
