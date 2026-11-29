@@ -2,7 +2,7 @@
 
 - 평가일 2026-11-29(한국 시간)
 - 검증 기준 `14ce219`. 기능 구현 개정 `2bc8e94`, Quick 수정 개정 `3995534`.
-- **G4 PASS · L4-01~04 각 2점, 합계 8/12점 · 개발자 최종 승인 대기.** 공식 성숙도는 [승인된 Level 3](level-3-independent-review.md#최종-승인)이다. [평가 기준](../ai-native-sdlc-maturity-rubric.md#level-4--에이전트-워크플로-구축)
+- **Level 4 최종 승인 · G4 PASS · L4-01~04 각 2점, 합계 8/12점.** 2026-11-29에 개발자가 최종 승인했다. [평가 기준](../ai-native-sdlc-maturity-rubric.md#level-4--에이전트-워크플로-구축)
 
 ## 대표 사례
 
@@ -16,8 +16,10 @@
 - **L4-03 · 2점.** 별도 읽기 전용 리뷰 세션이 두 사례의 코드, 승인 명세, 제품 원칙, 데이터 경계와 테스트를 각각 검토했다. 기능 리뷰에서 설명 문구의 누락을 기존 테스트가 탐지하지 못한다는 점을 발견했다. 테스트 보완 후 Reviewer가 해당 문구를 확인하는지 정적으로 재검토했고, Orchestrator가 Android 3개 버전에서 재실행했다. [독립 리뷰 스킬](../../../.agents/skills/yeobaek-independent-review/SKILL.md) · [기능 리뷰](../../../changes/archive/CHG-20261129-report-calculation-basis/tasks.md#독립-리뷰) · [버그 리뷰](../../../changes/archive/CHG-20261129-report-rounded-zero/proposal.md#독립-리뷰와-명세-동기화)
 - **L4-04 · 2점.** 새 세션이 저장소 기록에서 승인 개정과 작업 상태를 정확히 복구해 남은 구현을 수행했다. 두 사례의 검증된 동작을 F-11 명세에 반영하고 동일한 변경 ID로 기록을 보관했다. [세션 재개](../../../changes/archive/CHG-20261129-report-calculation-basis/tasks.md#세션-재개-기록) · [동기화된 F-11](../../features/progress-report/spec.md#승인된-동작과-검증)
 
-## 검증 범위와 최종 승인
+## 검증 범위
 
 기능 추가와 버그 수정 각각 한 건으로 적절한 흐름 선택, 검증, 독립 리뷰와 명세 동기화를 확인했다. 기능 추가 사례에서 구현 승인과 세션 재개도 확인했다. Windows 로컬과 격리 에뮬레이터의 반복 가능한 결과를 근거로 **G4 PASS**를 기록한다. 실물 기기, 수동 TalkBack, 원격 CI는 이 개정에서 미실행이다.
 
-Level 4 최종 승인은 대기 중이다. 최종 승인을 기록하기 전 공식 단계는 Level 3이다.
+## 최종 승인
+
+2026-11-29(한국 시간) 개발자는 G4 PASS와 L4-01~04 평가 결과를 제시한 최종 승인 요청에 “승인”이라고 명시했다. 승인 대상 평가 기록은 `e2451f1`, 기능 검증 개정은 `2bc8e94`다. [Level 3 승인](level-3-independent-review.md#최종-승인)에 이어 **Level 4 달성**을 확정한다.
