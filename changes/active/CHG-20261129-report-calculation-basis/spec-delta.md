@@ -2,7 +2,7 @@
 
 - [변경 제안](proposal.md) · `CHG-20261129-report-calculation-basis`
 - [승인된 기준 명세와 승인 근거](../../../docs/features/progress-report/spec.md#승인된-동작과-검증), 기준 커밋 `14ce219fd9c81927afca563aca2df02ec1df0395`
-- 변경 개정 `r1` · 구현 승인 대기
+- 변경 개정 `r1` · [개발자 구현 승인](proposal.md#승인-및-종료-기록)
 
 ## 요구사항 변경
 

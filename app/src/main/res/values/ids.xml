@@ -8,4 +8,6 @@
     <item name="demo_variant" type="id" />
     <item name="close_report" type="id" />
     <item name="report_content" type="id" />
+    <item name="calculation_basis_toggle" type="id" />
+    <item name="calculation_basis" type="id" />
 </resources>

@@ -3,6 +3,7 @@ package io.yeobaek
 import android.content.Context
 import android.graphics.Typeface
 import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.yeobaek.domain.ComparisonReason
@@ -50,6 +51,30 @@ internal class UsageReportView(context: Context) : LinearLayout(context) {
                 line(change(comparison.differenceMillis))
             }
         }
+    }
+
+    private fun addCalculationBasis(description: String) {
+        val basis = TextView(context).apply {
+            id = R.id.calculation_basis
+            text = description
+            textSize = 15f
+            visibility = View.GONE
+        }
+        val toggle = Button(context).apply {
+            id = R.id.calculation_basis_toggle
+            setText(R.string.show_calculation_basis)
+            stateDescription = context.getString(R.string.calculation_basis_collapsed)
+            setOnClickListener {
+                val expanded = basis.visibility != View.VISIBLE
+                basis.visibility = if (expanded) View.VISIBLE else View.GONE
+                setText(if (expanded) R.string.hide_calculation_basis else R.string.show_calculation_basis)
+                stateDescription = context.getString(
+                    if (expanded) R.string.calculation_basis_expanded else R.string.calculation_basis_collapsed,
+                )
+            }
+        }
+        addView(toggle)
+        addView(basis)
     }
 
     private fun period(period: UsagePeriod, heading: Int) {

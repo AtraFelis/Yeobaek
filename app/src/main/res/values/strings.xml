@@ -19,6 +19,10 @@
     <string name="show_incomplete_demo">누락이 있는 예제 보기</string>
     <string name="show_complete_demo">완전 측정 예제 보기</string>
     <string name="close_report">리포트 닫기</string>
+    <string name="show_calculation_basis">집계 근거 보기</string>
+    <string name="hide_calculation_basis">집계 근거 접기</string>
+    <string name="calculation_basis_collapsed">접힘</string>
+    <string name="calculation_basis_expanded">펼쳐짐</string>
     <string name="device_source">기기에서 관찰한 기록</string>
     <string name="synthetic_source">합성 예제</string>
     <string name="demo_app">예제 앱</string>
