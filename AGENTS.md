@@ -26,6 +26,11 @@ Yeobaek은 SNS 사용을 조절하기 어렵다고 느끼는 사람이 자신의
 - 저장소 루트에서 Windows는 `./gradlew.bat verify`, Linux와 macOS는 `./gradlew verify`를 실행한다.
 - SDK 준비, 개별 빌드·JUnit·lint 명령, APK 정책 검사와 격리 에뮬레이터 절차는 [검증 가이드](docs/development/verification.md)에서 확인한다.
 
+## 작업별 스킬
+
+- 신규 기능이나 사용자 동작 변경에는 [기능 개발](.agents/skills/yeobaek-feature/SKILL.md)을 사용한다.
+- 현재 동작이 승인된 기준과 다르면 [버그 수정](.agents/skills/yeobaek-bugfix/SKILL.md)을 사용한다.
+- 구현이나 명세를 별도로 검토할 때는 [독립 리뷰](.agents/skills/yeobaek-independent-review/SKILL.md)를 사용한다.
 
 ## Communication Guidelines
 
