@@ -9,14 +9,14 @@ import io.yeobaek.domain.UsagePeriod
 import io.yeobaek.domain.UsageWindow
 import java.util.concurrent.CancellationException
 
-internal class SelectedUsageQuery(packageName: String, val window: UsageWindow) {
+internal class SelectedUsageQuery(packageNames: Set<String>, val window: UsageWindow) {
+    val packageNames = packageNames.toSet()
+    val kinds = setOf(EventKind.RESUMED, EventKind.PAUSED)
+
     init {
-        require(packageName.isNotBlank())
+        require(this.packageNames.isNotEmpty() && this.packageNames.none(String::isBlank))
         require(window.endMillis - window.startMillis in 1..UsageWindow.MAX_DEVICE_WINDOW_MILLIS)
     }
-
-    val packageNames = setOf(packageName)
-    val kinds = setOf(EventKind.RESUMED, EventKind.PAUSED)
 
     fun acceptsScope(packageName: String?, atMillis: Long) =
         packageName in packageNames && atMillis in window.startMillis until window.endMillis
@@ -27,15 +27,17 @@ internal class SelectedUsageQuery(packageName: String, val window: UsageWindow) 
 
 internal interface DeviceEvents {
     fun hasAccess(): Boolean
-    fun readEvents(query: SelectedUsageQuery): List<UsageEvent>?
+    fun readEvents(query: SelectedUsageQuery): Map<String, List<UsageEvent>>?
 }
 
 internal class DeviceReportReader(private val device: DeviceEvents) {
-    fun read(app: ObservedApp, window: UsageWindow): UsagePeriod {
+    fun read(apps: List<ObservedApp>, window: UsageWindow): List<UsagePeriod> {
+        val selected = apps.distinctBy(ObservedApp::packageName)
+        if (selected.isEmpty()) return emptyList()
         if (!device.hasAccess()) {
-            return DeviceUsage.unavailable(app, window, MeasurementReason.ACCESS_REQUIRED)
+            return selected.map { DeviceUsage.unavailable(it, window, MeasurementReason.ACCESS_REQUIRED) }
         }
-        val query = SelectedUsageQuery(app.packageName, window)
+        val query = SelectedUsageQuery(selected.map(ObservedApp::packageName).toSet(), window)
         val events = try {
             device.readEvents(query)
         } catch (cancelled: CancellationException) {
@@ -43,10 +45,13 @@ internal class DeviceReportReader(private val device: DeviceEvents) {
         } catch (_: RuntimeException) {
             null
         }
-        return when {
-            !device.hasAccess() -> DeviceUsage.unavailable(app, window, MeasurementReason.ACCESS_REVOKED)
-            events == null -> DeviceUsage.unavailable(app, window, MeasurementReason.QUERY_UNAVAILABLE)
-            else -> DeviceUsage.observed(app, window, events)
+        val accessRetained = device.hasAccess()
+        return selected.map { app ->
+            when {
+                !accessRetained -> DeviceUsage.unavailable(app, window, MeasurementReason.ACCESS_REVOKED)
+                events == null -> DeviceUsage.unavailable(app, window, MeasurementReason.QUERY_UNAVAILABLE)
+                else -> DeviceUsage.observed(app, window, events[app.packageName].orEmpty())
+            }
         }
     }
 }

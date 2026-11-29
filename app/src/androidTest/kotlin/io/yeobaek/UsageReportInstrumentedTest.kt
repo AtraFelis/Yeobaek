@@ -10,8 +10,8 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.LinearLayout
-import android.widget.Spinner
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.filters.SdkSuppress
@@ -25,6 +25,7 @@ import io.yeobaek.domain.UsageEvent
 import io.yeobaek.domain.UsagePeriod
 import io.yeobaek.domain.UsageReport
 import io.yeobaek.domain.UsageWindow
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -42,10 +43,11 @@ class UsageReportInstrumentedTest {
     // F-01-AC-001/002/005: this is the builder used by the production OS call.
     @SdkSuppress(minSdkVersion = 35)
     @TargetApi(35)
-    @Test fun platformQueryContainsOnlyTheSelectedPackageAndLifecycleEventTypes() {
+    @Test fun platformQueryContainsOnlyTheSelectedPackagesAndLifecycleEventTypes() {
         val window = UsageWindow(1_000, 5_000, ZoneId.of("Asia/Seoul"))
-        val query = AndroidUsageEvents.buildQuery(SelectedUsageQuery(SETTINGS_PACKAGE, window))
-        assertEquals(setOf(SETTINGS_PACKAGE), query.packageNames)
+        val packages = setOf(SETTINGS_PACKAGE, context.packageName)
+        val query = AndroidUsageEvents.buildQuery(SelectedUsageQuery(packages, window))
+        assertEquals(packages, query.packageNames)
         assertEquals(setOf(Event.ACTIVITY_RESUMED, Event.ACTIVITY_PAUSED), query.eventTypes.toSet())
         assertEquals(window.startMillis, query.beginTimeMillis)
         assertEquals(window.endMillis, query.endTimeMillis)
@@ -106,7 +108,7 @@ class UsageReportInstrumentedTest {
                 R.string.access_explanation
             }
             onMain {
-                assertNotNull(activity.findViewById<Spinner>(R.id.app_picker))
+                assertNotNull(activity.findViewById<Button>(R.id.app_picker))
                 assertFalse(activity.findViewById<Button>(R.id.read_usage).isEnabled)
                 assertEquals(
                     getString(explanation),
@@ -228,20 +230,21 @@ class UsageReportInstrumentedTest {
     }
 
     // F-01-AC-001/002/003/005, F-11-AC-002/006/007
-    @Test fun actualUsageAccessShowsOnlySelectedAppAndRevocationDropsSelectionAndResult() {
+    @Test fun actualUsageAccessShowsOnlySelectedAppsAndRevocationDropsSelectionAndResult() {
         assumeTrue("This test changes an app-op and runs on an isolated emulator", shell("getprop ro.kernel.qemu").trim() == "1")
-        val launcher = shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
-            .lineSequence()
-            .map(String::trim)
-            .last { '/' in it }
-            .substringBefore('/')
-        assertFalse(launcher == SETTINGS_PACKAGE)
+        val selected = setOf(SETTINGS_PACKAGE, CONTACTS_PACKAGE)
+        assertEquals(2, selected.size)
+        assertFalse(context.packageName in selected)
 
+        val store = SelectedAppsStore(context)
+        assertTrue(store.write(emptySet()))
         setUsageAccess("ignore")
         try {
+            val started = System.currentTimeMillis()
             withActivity { activity ->
                 assertEquals(getString(R.string.access_required), accessStatus(activity))
-                selectPackage(activity, SETTINGS_PACKAGE)
+                selectPackages(activity, selected)
+                assertFalse(store.containsSelection())
                 tap(activity, R.id.read_usage)
                 await("denied request is unmeasured") {
                     reportLines(activity).any { getString(R.string.reason_access_required) in it }
@@ -256,11 +259,12 @@ class UsageReportInstrumentedTest {
                 await("granted usage-access app-op is reflected in the screen") {
                     accessStatus(activity) == getString(R.string.access_granted)
                 }
-                val started = System.currentTimeMillis()
+                selectPackages(activity, selected)
+                assertEquals(selected, store.read())
                 shell("am start -W -a android.settings.SETTINGS")
                 SystemClock.sleep(500) // Allow the emulator to resume Settings before moving to Home.
-                shell("input keyevent KEYCODE_HOME")
-                SystemClock.sleep(500) // Give Home a resumed interval before bringing Yeobaek back.
+                shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p $CONTACTS_PACKAGE")
+                SystemClock.sleep(1_100) // Give Contacts a separate resumed interval before bringing Yeobaek back.
                 shell("am start -W --activity-single-top -n " + context.packageName + "/.MainActivity")
                 await("original activity is back in the foreground") {
                     onMain { activity.window.decorView.hasWindowFocus() }
@@ -268,11 +272,11 @@ class UsageReportInstrumentedTest {
                 assertTrue(reportLines(activity).isEmpty())
 
                 val window = UsageWindow(started, System.currentTimeMillis(), ZoneId.systemDefault())
-                val fixturePackages = setOf(SETTINGS_PACKAGE, launcher)
-                var expectedEvents = emptyList<UsageEvent>()
-                await("both fixture packages generated confirmed usage intervals") {
+                val fixturePackages = selected + context.packageName
+                var expectedEvents = emptyMap<String, List<UsageEvent>>()
+                await("both selected apps and unselected Yeobaek generated confirmed usage intervals") {
                     val fixtureEvents = platformFixtureEvents(fixturePackages, window)
-                    expectedEvents = fixtureEvents[SETTINGS_PACKAGE].orEmpty()
+                    expectedEvents = fixtureEvents.filterKeys { it in selected }
                     fixturePackages.all { packageName ->
                         DeviceUsage.observed(
                             ObservedApp(packageName, "OS fixture"),
@@ -282,19 +286,32 @@ class UsageReportInstrumentedTest {
                     }
                 }
                 val device = AndroidUsageEvents(context)
-                assertEquals(expectedEvents, device.readEvents(SelectedUsageQuery(SETTINGS_PACKAGE, window)))
+                assertEquals(expectedEvents, device.readEvents(SelectedUsageQuery(selected, window)))
                 tap(activity, R.id.read_usage)
-                await("selected app report contains an observed interval and comparison hold") {
+                await("each selected app report contains an observed interval and comparison hold") {
                     val lines = reportLines(activity)
-                    getString(R.string.device_source) in lines && lines.any {
-                        getString(R.string.partial_under_minute) in it ||
-                            getString(R.string.partial_measurement, 1).substringBefore("1") in it
-                    } && lines.any { getString(R.string.comparison_device) in it }
+                    getString(R.string.device_source) in lines &&
+                        lines.any { getString(R.string.comparison_device) in it }
                 }
                 val observed = reportLines(activity)
-                assertTrue(observed.any { SETTINGS_PACKAGE in it })
-                assertFalse(observed.any { launcher in it })
+                assertTrue(selected.all { packageName -> observed.any { it.endsWith("($packageName)") } })
+                assertFalse(observed.any { it.endsWith("(${context.packageName})") })
                 assertFalse(observed.any { getString(R.string.complete_zero) in it })
+                val headings = observed.indices.filter { index ->
+                    selected.any { packageName -> observed[index].endsWith("($packageName)") }
+                } + observed.indexOf(getString(R.string.weekly_comparison))
+                val partialPrefix = getString(R.string.partial_measurement, 1)
+                    .substringBefore(getString(R.string.duration_minutes, 1))
+                for ((from, to) in headings.zipWithNext()) {
+                    assertTrue(
+                        "Expected observed duration in ${observed[from]}",
+                        observed.subList(from + 1, to).any { partialPrefix in it },
+                    )
+                }
+                val windowPrefix = getString(R.string.device_window, "__", "__").substringBefore("__")
+                assertEquals(1, observed.count { it.startsWith(windowPrefix) })
+                assertEquals(1, observed.count { it == getString(R.string.report_zone, window.zone.id) })
+                assertEquals(mapOf("package_names" to selected), context.getSharedPreferences("managed_apps", 0).all)
                 assertCalculationBasisState(activity, expanded = false)
                 assertEquals(basis, expandCalculationBasis(activity))
 
@@ -306,6 +323,15 @@ class UsageReportInstrumentedTest {
                 assertTrue(reportLines(activity).isEmpty())
                 assertCalculationBasisRemoved(activity)
 
+                onMain {
+                    activity.findViewById<Button>(R.id.read_usage).performClick()
+                    activity.findViewById<Button>(R.id.app_picker).performClick()
+                    appCheckbox(activity, CONTACTS_PACKAGE).performClick()
+                    activity.findViewById<Button>(R.id.apply_app_selection).performClick()
+                }
+                assertEquals(setOf(SETTINGS_PACKAGE), store.read())
+                assertTrue(reportLines(activity).isEmpty())
+                selectPackages(activity, selected)
                 tap(activity, R.id.read_usage)
                 await("new query displays a report after cancellation") {
                     getString(R.string.device_source) in reportLines(activity)
@@ -318,15 +344,103 @@ class UsageReportInstrumentedTest {
                     accessStatus(activity) == getString(R.string.access_revoked) &&
                         reportLines(activity).isEmpty() &&
                         onMain {
-                            activity.findViewById<Spinner>(R.id.app_picker).selectedItemPosition == 0 &&
-                                !activity.findViewById<Button>(R.id.read_usage).isEnabled
-                        }
+                            !activity.findViewById<Button>(R.id.read_usage).isEnabled
+                        } && !store.containsSelection()
                 }
                 assertCalculationBasisRemoved(activity)
                 assertFalse(SETTINGS_PACKAGE in accessStatus(activity))
             }
         } finally {
             setUsageAccess("default")
+            store.write(emptySet())
+        }
+    }
+
+    @Test fun reopeningPickerPrunesAppsThatBecameUnavailableWhileActive() {
+        assumeTrue("This test changes a fixture app's enabled state on an isolated emulator", shell("getprop ro.kernel.qemu").trim() == "1")
+        val store = SelectedAppsStore(context)
+        setUsageAccess("allow")
+        try {
+            assertTrue(store.write(emptySet()))
+            withActivity { activity ->
+                selectPackages(activity, setOf(SETTINGS_PACKAGE, CONTACTS_PACKAGE))
+                val disabled = shell("pm disable-user --user 0 $CONTACTS_PACKAGE")
+                assertTrue(disabled, "disabled-user" in disabled)
+                tap(activity, R.id.app_picker)
+                onMain {
+                    val candidates = activity.findViewById<LinearLayout>(R.id.app_candidates)
+                    assertNull(candidates.findViewWithTag<CheckBox>(CONTACTS_PACKAGE))
+                }
+                tap(activity, R.id.cancel_app_selection)
+                assertEquals(setOf(SETTINGS_PACKAGE), store.read())
+                shell("pm default-state --user 0 $CONTACTS_PACKAGE")
+                tap(activity, R.id.app_picker)
+                assertFalse(onMain { appCheckbox(activity, CONTACTS_PACKAGE).isChecked })
+                tap(activity, R.id.cancel_app_selection)
+            }
+        } finally {
+            shell("pm default-state --user 0 $CONTACTS_PACKAGE")
+            setUsageAccess("default")
+            store.write(emptySet())
+        }
+    }
+
+    // F-01-AC-006/009/010: only confirmed identifiers survive an activity restart.
+    @Test fun confirmedSelectionPersistsButCancelledEditsAndRevokedAccessDoNot() {
+        assumeTrue("This test changes an app-op and runs on an isolated emulator", shell("getprop ro.kernel.qemu").trim() == "1")
+        val store = SelectedAppsStore(context)
+        assertTrue(store.write(emptySet()))
+        setUsageAccess("allow")
+        val selected = setOf(SETTINGS_PACKAGE, context.packageName)
+        try {
+            withActivity { activity ->
+                selectPackages(activity, selected)
+                assertEquals(selected, store.read())
+                tap(activity, R.id.app_picker)
+                onMain { appCheckbox(activity, SETTINGS_PACKAGE).performClick() }
+                tap(activity, R.id.cancel_app_selection)
+                assertEquals(selected, store.read())
+                assertTrue(onMain { activity.findViewById<Button>(R.id.read_usage).isEnabled })
+            }
+
+            val preferences = context.getSharedPreferences("managed_apps", 0)
+            assertEquals(mapOf("package_names" to selected), preferences.all)
+            val file = File(context.applicationInfo.dataDir, "shared_prefs/managed_apps.xml")
+            assertTrue("The selection must reach the device file", file.isFile)
+            assertTrue(selected.all { it in file.readText() })
+
+            assertTrue(store.write(selected + "fixture.unavailable"))
+            withActivity { activity ->
+                assertEquals(selected, store.read())
+                assertTrue(reportLines(activity).isEmpty())
+                tap(activity, R.id.app_picker)
+                onMain {
+                    assertTrue(selected.all { appCheckbox(activity, it).isChecked })
+                }
+                tap(activity, R.id.clear_app_selection)
+                tap(activity, R.id.apply_app_selection)
+                assertEquals(emptySet<String>(), store.read())
+                assertFalse(onMain { activity.findViewById<Button>(R.id.read_usage).isEnabled })
+                assertTrue(reportLines(activity).isEmpty())
+                selectPackages(activity, selected)
+            }
+
+            setUsageAccess("ignore")
+            withActivity { activity ->
+                assertFalse(store.containsSelection())
+                assertTrue(reportLines(activity).isEmpty())
+                assertFalse(onMain { activity.findViewById<Button>(R.id.read_usage).isEnabled })
+            }
+            setUsageAccess("allow")
+            assertTrue(preferences.edit().putString("package_names", "wrong type").commit())
+            withActivity { activity ->
+                assertFalse(store.containsSelection())
+                assertFalse(onMain { activity.findViewById<Button>(R.id.read_usage).isEnabled })
+                assertTrue(reportLines(activity).isEmpty())
+            }
+        } finally {
+            setUsageAccess("default")
+            store.write(emptySet())
         }
     }
 
@@ -337,7 +451,7 @@ class UsageReportInstrumentedTest {
         val stats = context.getSystemService(UsageStatsManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             return packages.associateWith { packageName ->
-                val query = AndroidUsageEvents.buildQuery(SelectedUsageQuery(packageName, window))
+                val query = AndroidUsageEvents.buildQuery(SelectedUsageQuery(setOf(packageName), window))
                 collectFixtureEvents(stats.queryEvents(query), setOf(packageName), window, scoped = true)
                     .getValue(packageName)
             }
@@ -377,19 +491,24 @@ class UsageReportInstrumentedTest {
         return events
     }
 
-    private fun selectPackage(activity: MainActivity, packageName: String) {
+    private fun selectPackages(activity: MainActivity, packageNames: Set<String>) {
+        tap(activity, R.id.app_picker)
+        tap(activity, R.id.clear_app_selection)
         onMain {
-            val picker = activity.findViewById<Spinner>(R.id.app_picker)
-            assertEquals(0, picker.selectedItemPosition)
-            val index = (1 until picker.count).single {
-                picker.getItemAtPosition(it).toString().endsWith(" (" + packageName + ")")
+            for (packageName in packageNames) {
+                val checkbox = appCheckbox(activity, packageName)
+                checkbox.performClick()
+                assertTrue(checkbox.isChecked)
             }
-            picker.setSelection(index)
         }
+        tap(activity, R.id.apply_app_selection)
         await("explicit launcher selection enables the read button") {
             onMain { activity.findViewById<Button>(R.id.read_usage).isEnabled }
         }
     }
+
+    private fun appCheckbox(activity: MainActivity, packageName: String): CheckBox =
+        checkNotNull(activity.findViewById<LinearLayout>(R.id.app_candidates).findViewWithTag(packageName))
 
     private fun withActivity(block: (MainActivity) -> Unit) {
         val intent = Intent(Intent.ACTION_MAIN)
@@ -476,5 +595,6 @@ class UsageReportInstrumentedTest {
 
     private companion object {
         const val SETTINGS_PACKAGE = "com.android.settings"
+        const val CONTACTS_PACKAGE = "com.google.android.contacts"
     }
 }

@@ -39,7 +39,7 @@ internal class AndroidUsageEvents(private val context: Context) : DeviceEvents {
 
     // DeviceReportReader checks the usage app-op before and after this read.
     @SuppressLint("MissingPermission")
-    override fun readEvents(query: SelectedUsageQuery): List<UsageEvent>? {
+    override fun readEvents(query: SelectedUsageQuery): Map<String, List<UsageEvent>>? {
         if (Thread.currentThread().isInterrupted) throw CancellationException()
         val events = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             usageStats.queryEvents(buildQuery(query))
@@ -47,22 +47,24 @@ internal class AndroidUsageEvents(private val context: Context) : DeviceEvents {
             usageStats.queryEvents(query.window.startMillis, query.window.endMillis)
         } ?: return null
         val event = Event()
-        return buildList {
-            while (events.getNextEvent(event)) {
-                if (Thread.currentThread().isInterrupted) throw CancellationException()
-                val timestamp = event.timeStamp
-                // Older Android versions return other packages in the same stream.
-                if (!query.acceptsScope(event.packageName, timestamp)) continue
-                val kind = when (event.eventType) {
-                    Event.ACTIVITY_RESUMED -> EventKind.RESUMED
-                    Event.ACTIVITY_PAUSED -> EventKind.PAUSED
-                    else -> continue
-                }
-                if (kind in query.kinds) {
-                    add(UsageEvent(timestamp, event.className, kind))
-                }
+        val byPackage = mutableMapOf<String, MutableList<UsageEvent>>()
+        while (events.getNextEvent(event)) {
+            if (Thread.currentThread().isInterrupted) throw CancellationException()
+            val timestamp = event.timeStamp
+            // Older Android versions return other packages in the same stream.
+            val packageName = event.packageName ?: continue
+            if (!query.acceptsScope(packageName, timestamp)) continue
+            val kind = when (event.eventType) {
+                Event.ACTIVITY_RESUMED -> EventKind.RESUMED
+                Event.ACTIVITY_PAUSED -> EventKind.PAUSED
+                else -> continue
+            }
+            if (kind in query.kinds) {
+                byPackage.getOrPut(packageName) { mutableListOf() }
+                    .add(UsageEvent(timestamp, event.className, kind))
             }
         }
+        return byPackage
     }
 
     companion object {
@@ -71,7 +73,7 @@ internal class AndroidUsageEvents(private val context: Context) : DeviceEvents {
                 error("Package-scoped usage event queries require Android 15")
             }
             return UsageEventsQuery.Builder(query.window.startMillis, query.window.endMillis)
-                .setPackageNames(query.packageNames.single())
+                .setPackageNames(*query.packageNames.toTypedArray())
                 .setEventTypes(Event.ACTIVITY_RESUMED, Event.ACTIVITY_PAUSED)
                 .build()
         }

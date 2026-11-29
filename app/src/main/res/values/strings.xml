@@ -2,15 +2,22 @@
 <resources>
     <string name="app_name">여백</string>
     <string name="screen_title">앱 사용 리포트</string>
-    <string name="screen_intro">앱 하나를 골라 최근 24시간의 사용 기록을 확인하세요.</string>
-    <string name="app_picker_label">확인할 앱</string>
-    <string name="choose_app">앱 선택</string>
+    <string name="screen_intro">확인할 앱을 선택하면 최근 최대 24시간의 사용 기록을 볼 수 있습니다.</string>
+    <string name="choose_apps">관리할 앱 선택</string>
+    <string name="no_apps_selected">선택한 앱이 없습니다.</string>
+    <string name="selected_apps_summary">선택한 앱 %1$d개 · %2$s</string>
+    <string name="clear_app_selection">전체 해제</string>
+    <string name="apply_app_selection">선택 적용</string>
+    <string name="cancel_app_selection">선택 취소</string>
+    <string name="selection_save_failed">앱 선택 목록을 저장하거나 지우지 못했습니다. 앱 선택을 다시 확인해 주세요.</string>
+    <string name="selection_storage_explanation">사용 정보 접근을 허용하면 적용한 앱 목록을 이 기기에 기억합니다. 선택을 해제하거나 접근 권한을 끄면 목록에서 지웁니다.</string>
     <string name="app_choice_format">%1$s (%2$s)</string>
     <string name="access_explanation">사용 정보 접근을 허용하면 조회 버튼을 누를 때 선택한 앱의 활동 시작과 종료를 읽습니다.</string>
     <string name="access_explanation_legacy">사용 정보 접근을 허용하고 조회 버튼을 누르면 Android가 다른 앱의 활동 기록도 일시적으로 전달할 수 있습니다. 선택한 앱의 활동 시작과 종료만 집계합니다.</string>
     <string name="access_granted">사용 정보 접근 허용됨</string>
     <string name="access_required">사용 정보 접근 허용 필요</string>
     <string name="access_revoked">부분 누락 · 사용 정보 접근이 해제되어 앱 선택과 조회 결과를 지웠습니다.</string>
+    <string name="access_revoked_cleanup_pending">사용 정보 접근이 해제되어 조회 결과를 지웠습니다. 저장된 앱 선택을 지우지 못했습니다.</string>
     <string name="access_settings">사용 정보 접근 설정 열기</string>
     <string name="settings_unavailable">사용 정보 접근 설정을 열 수 없습니다.</string>
     <string name="read_usage">선택한 앱의 기록 조회</string>
