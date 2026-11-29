@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="app_picker" type="id" />
+    <item name="selection_summary" type="id" />
+    <item name="app_candidates" type="id" />
+    <item name="clear_app_selection" type="id" />
+    <item name="apply_app_selection" type="id" />
+    <item name="cancel_app_selection" type="id" />
     <item name="access_explanation" type="id" />
     <item name="access_status" type="id" />
     <item name="read_usage" type="id" />
@@ -8,4 +13,6 @@
     <item name="demo_variant" type="id" />
     <item name="close_report" type="id" />
     <item name="report_content" type="id" />
+    <item name="calculation_basis_toggle" type="id" />
+    <item name="calculation_basis" type="id" />
 </resources>
