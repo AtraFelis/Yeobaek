@@ -23,6 +23,10 @@
     <string name="hide_calculation_basis">집계 근거 접기</string>
     <string name="calculation_basis_collapsed">접힘</string>
     <string name="calculation_basis_expanded">펼쳐짐</string>
+    <string name="calculation_basis_device">선택한 앱에서 시작과 종료가 모두 확인된 구간의 사용시간만 합산합니다. 조회 기간 전체를 측정했는지는 확인할 수 없습니다.</string>
+    <string name="calculation_basis_synthetic">일평균은 완전 측정일의 사용시간 합계를 완전 측정일 수로 나눈 값입니다. 사용시간이 0분이어도 하루 전체를 측정했다면 포함합니다. 미측정일과 부분 누락일은 합계와 일수에서 제외합니다. 완전 측정일이 없으면 일평균을 보류합니다.</string>
+    <string name="calculation_basis_previous_days">이전 주 일평균에 쓰는 완전 측정일 수 %1$d일</string>
+    <string name="calculation_basis_current_days">최근 주 일평균에 쓰는 완전 측정일 수 %1$d일</string>
     <string name="device_source">기기에서 관찰한 기록</string>
     <string name="synthetic_source">합성 예제</string>
     <string name="demo_app">예제 앱</string>

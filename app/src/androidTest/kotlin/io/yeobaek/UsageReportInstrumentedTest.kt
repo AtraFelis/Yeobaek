@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Spinner
@@ -18,6 +19,7 @@ import io.yeobaek.domain.DayUsage
 import io.yeobaek.domain.DeviceUsage
 import io.yeobaek.domain.EventKind
 import io.yeobaek.domain.Measurement
+import io.yeobaek.domain.MeasurementReason
 import io.yeobaek.domain.ObservedApp
 import io.yeobaek.domain.UsageEvent
 import io.yeobaek.domain.UsagePeriod
@@ -28,6 +30,7 @@ import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -46,6 +49,51 @@ class UsageReportInstrumentedTest {
         assertEquals(setOf(Event.ACTIVITY_RESUMED, Event.ACTIVITY_PAUSED), query.eventTypes.toSet())
         assertEquals(window.startMillis, query.beginTimeMillis)
         assertEquals(window.endMillis, query.endTimeMillis)
+    }
+
+    // F-11-AC-006/008
+    @Test fun syntheticCalculationBasisExplainsCoverageAndResetsWithTheResult() {
+        withActivity { activity ->
+            tap(activity, R.id.open_demo)
+            val complete = reportLines(activity)
+            assertCalculationBasisState(activity, expanded = false)
+            val completeBasis = expandCalculationBasis(activity)
+            assertEquals(
+                listOf(
+                    getString(R.string.calculation_basis_synthetic),
+                    getString(R.string.calculation_basis_previous_days, 7),
+                    getString(R.string.calculation_basis_current_days, 7),
+                ),
+                completeBasis,
+            )
+            val averageRules = completeBasis.first()
+            assertTrue("완전 측정일의 사용시간 합계를 완전 측정일 수로 나눈" in averageRules)
+            assertTrue("사용시간이 0분이어도 하루 전체를 측정했다면 포함" in averageRules)
+            assertTrue("미측정일과 부분 누락일은 합계와 일수에서 제외" in averageRules)
+            assertTrue("완전 측정일이 없으면 일평균을 보류" in averageRules)
+            assertEquals(complete, reportLines(activity))
+            tap(activity, R.id.calculation_basis_toggle)
+            assertCalculationBasisState(activity, expanded = false)
+            expandCalculationBasis(activity)
+
+            tap(activity, R.id.demo_variant)
+            val incomplete = reportLines(activity)
+            val withheld = getString(R.string.comparison_withheld, getString(R.string.comparison_incomplete_weeks))
+            assertTrue(withheld in incomplete)
+            assertCalculationBasisState(activity, expanded = false)
+            assertEquals(
+                listOf(
+                    getString(R.string.calculation_basis_synthetic),
+                    getString(R.string.calculation_basis_previous_days, 7),
+                    getString(R.string.calculation_basis_current_days, 5),
+                    withheld,
+                ),
+                expandCalculationBasis(activity),
+            )
+            assertEquals(incomplete, reportLines(activity))
+            tap(activity, R.id.close_report)
+            assertCalculationBasisRemoved(activity)
+        }
     }
 
     // F-01-AC-004, F-11-AC-001/002/003/004/005
@@ -133,10 +181,53 @@ class UsageReportInstrumentedTest {
             val missing = reportLines(activity)
             assertTrue(getString(R.string.average_unavailable) in missing)
             assertFalse(missing.any { exactZero in it || roundedZero in it })
+            assertEquals(
+                listOf(
+                    getString(R.string.calculation_basis_synthetic),
+                    getString(R.string.calculation_basis_current_days, 0),
+                    getString(R.string.comparison_withheld, getString(R.string.comparison_needs_two_weeks)),
+                ),
+                expandCalculationBasis(activity),
+            )
         }
     }
 
-    // F-01-AC-001/002/003/005, F-11-AC-002
+    // F-11-AC-007
+    @Test fun deviceCalculationBasisExplainsObservedSpansAndTheLimitOnCoverage() {
+        val app = ObservedApp("synthetic.device", "Example")
+        val date = LocalDate.of(2026, 11, 16)
+        val window = UsageWindow.days(date, date.plusDays(1), ZoneId.of("Asia/Seoul"))
+        val events = listOf(
+            UsageEvent(window.startMillis + 60_000L, "ExampleActivity", EventKind.RESUMED),
+            UsageEvent(window.startMillis + 120_000L, "ExampleActivity", EventKind.PAUSED),
+        )
+        val partial = DeviceUsage.observed(app, window, events)
+        val unmeasured = DeviceUsage.unavailable(app, window, MeasurementReason.QUERY_UNAVAILABLE)
+        val withheld = getString(R.string.comparison_withheld, getString(R.string.comparison_device))
+        val cases = listOf(
+            partial to getString(R.string.partial_measurement, 1),
+            unmeasured to getString(R.string.unmeasured, getString(R.string.reason_query_unavailable)),
+        )
+
+        withActivity { activity ->
+            for ((period, measurement) in cases) {
+                onMain { activity.findViewById<UsageReportView>(R.id.report_content).show(UsageReport(period)) }
+                val summary = reportLines(activity)
+                assertTrue(getString(R.string.device_source) in summary)
+                assertTrue(getString(R.string.device_window, "2026-11-16 00:00:00", "2026-11-17 00:00:00") in summary)
+                assertTrue(getString(R.string.date_and_measurement, date.toString(), measurement) in summary)
+                assertTrue(withheld in summary)
+                assertCalculationBasisState(activity, expanded = false)
+                val basis = expandCalculationBasis(activity)
+                assertEquals(listOf(getString(R.string.calculation_basis_device), withheld), basis)
+                assertTrue("시작과 종료가 모두 확인된 구간의 사용시간만 합산" in basis.first())
+                assertTrue("조회 기간 전체를 측정했는지는 확인할 수 없습니다" in basis.first())
+                assertEquals(summary, reportLines(activity))
+            }
+        }
+    }
+
+    // F-01-AC-001/002/003/005, F-11-AC-002/006/007
     @Test fun actualUsageAccessShowsOnlySelectedAppAndRevocationDropsSelectionAndResult() {
         assumeTrue("This test changes an app-op and runs on an isolated emulator", shell("getprop ro.kernel.qemu").trim() == "1")
         val launcher = shell("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
@@ -156,6 +247,10 @@ class UsageReportInstrumentedTest {
                     reportLines(activity).any { getString(R.string.reason_access_required) in it }
                 }
                 assertFalse(reportLines(activity).any { getString(R.string.complete_zero) in it })
+                assertCalculationBasisState(activity, expanded = false)
+                val withheld = getString(R.string.comparison_withheld, getString(R.string.comparison_device))
+                val basis = listOf(getString(R.string.calculation_basis_device), withheld)
+                assertEquals(basis, expandCalculationBasis(activity))
 
                 setUsageAccess("allow")
                 await("granted usage-access app-op is reflected in the screen") {
@@ -200,6 +295,23 @@ class UsageReportInstrumentedTest {
                 assertTrue(observed.any { SETTINGS_PACKAGE in it })
                 assertFalse(observed.any { launcher in it })
                 assertFalse(observed.any { getString(R.string.complete_zero) in it })
+                assertCalculationBasisState(activity, expanded = false)
+                assertEquals(basis, expandCalculationBasis(activity))
+
+                onMain {
+                    assertTrue(activity.findViewById<Button>(R.id.read_usage).performClick())
+                    assertNull(activity.findViewById<View>(R.id.calculation_basis))
+                    assertTrue(activity.findViewById<Button>(R.id.close_report).performClick())
+                }
+                assertTrue(reportLines(activity).isEmpty())
+                assertCalculationBasisRemoved(activity)
+
+                tap(activity, R.id.read_usage)
+                await("new query displays a report after cancellation") {
+                    getString(R.string.device_source) in reportLines(activity)
+                }
+                assertCalculationBasisState(activity, expanded = false)
+                assertEquals(basis, expandCalculationBasis(activity))
 
                 setUsageAccess("ignore")
                 await("revoking the app-op clears the old report and selection") {
@@ -210,6 +322,7 @@ class UsageReportInstrumentedTest {
                                 !activity.findViewById<Button>(R.id.read_usage).isEnabled
                         }
                 }
+                assertCalculationBasisRemoved(activity)
                 assertFalse(SETTINGS_PACKAGE in accessStatus(activity))
             }
         } finally {
@@ -301,7 +414,32 @@ class UsageReportInstrumentedTest {
 
     private fun reportLines(activity: MainActivity): List<String> = onMain {
         val report = activity.findViewById<LinearLayout>(R.id.report_content)
-        (0 until report.childCount).map { (report.getChildAt(it) as TextView).text.toString() }
+        (0 until report.childCount)
+            .map { report.getChildAt(it) as TextView }
+            .filter { it.id != R.id.calculation_basis_toggle && it.id != R.id.calculation_basis }
+            .map { it.text.toString() }
+    }
+
+    private fun assertCalculationBasisState(activity: MainActivity, expanded: Boolean) = onMain {
+        val toggle = activity.findViewById<Button>(R.id.calculation_basis_toggle)
+        val basis = activity.findViewById<TextView>(R.id.calculation_basis)
+        assertEquals(View.VISIBLE, toggle.visibility)
+        assertEquals(if (expanded) View.VISIBLE else View.GONE, basis.visibility)
+        val label = if (expanded) R.string.hide_calculation_basis else R.string.show_calculation_basis
+        val state = if (expanded) R.string.calculation_basis_expanded else R.string.calculation_basis_collapsed
+        assertEquals(getString(label), toggle.text.toString())
+        assertEquals(getString(state), toggle.stateDescription.toString())
+    }
+
+    private fun expandCalculationBasis(activity: MainActivity): List<String> {
+        tap(activity, R.id.calculation_basis_toggle)
+        assertCalculationBasisState(activity, expanded = true)
+        return onMain { activity.findViewById<TextView>(R.id.calculation_basis).text.toString().lines() }
+    }
+
+    private fun assertCalculationBasisRemoved(activity: MainActivity) = onMain {
+        assertNull(activity.findViewById<View>(R.id.calculation_basis_toggle))
+        assertNull(activity.findViewById<View>(R.id.calculation_basis))
     }
 
     private fun accessStatus(activity: MainActivity): String = onMain {

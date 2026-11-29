@@ -40,8 +40,12 @@ internal class UsageReportView(context: Context) : LinearLayout(context) {
         report.previous?.let { period(it, R.string.previous_period) }
         period(current, if (isDevice) R.string.device_window else R.string.current_period)
         line(context.getString(R.string.weekly_comparison), heading = true)
-        when (val comparison = report.comparison) {
-            is WeeklyComparison.Withheld -> line(context.getString(R.string.comparison_withheld, reason(comparison.reason)))
+        val comparisonWithheld = when (val comparison = report.comparison) {
+            is WeeklyComparison.Withheld -> {
+                val message = context.getString(R.string.comparison_withheld, reason(comparison.reason))
+                line(message)
+                message
+            }
             is WeeklyComparison.Available -> {
                 line(context.getString(
                     R.string.comparison_totals,
@@ -49,9 +53,24 @@ internal class UsageReportView(context: Context) : LinearLayout(context) {
                     summaryDuration(comparison.currentMillis, roundedMinutes(comparison.currentMillis)),
                 ))
                 line(change(comparison.differenceMillis))
+                null
             }
         }
+        addCalculationBasis(calculationBasis(report, comparisonWithheld))
     }
+
+    private fun calculationBasis(report: UsageReport, comparisonWithheld: String?): String = buildList {
+        if (report.current.source == Source.DEVICE) {
+            add(context.getString(R.string.calculation_basis_device))
+        } else {
+            add(context.getString(R.string.calculation_basis_synthetic))
+            report.previous?.takeIf { it.source == Source.SYNTHETIC }?.let {
+                add(context.getString(R.string.calculation_basis_previous_days, it.validDays))
+            }
+            add(context.getString(R.string.calculation_basis_current_days, report.current.validDays))
+        }
+        comparisonWithheld?.let { add(it) }
+    }.joinToString("\n")
 
     private fun addCalculationBasis(description: String) {
         val basis = TextView(context).apply {
