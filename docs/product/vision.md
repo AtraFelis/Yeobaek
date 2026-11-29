@@ -38,7 +38,7 @@ Yeobaek은 문제적 SNS 사용으로 조절에 어려움을 느끼는 사람이
 | 대상·MVP·출시 순서 | 기존 우선순위는 제안이다. MVP 리포트가 참조하는 분석·인사이트·회고 중 필요한 범위와 선행 여부를 정해야 한다. [기능 인덱스](../features/README.md#기능별-문서) |
 | 플랫폼·기술 스택 | 모바일 앱을 가정한 기획이 있다. 지원 OS, 플랫폼 권한과 기능 가능 범위, 기술 스택 및 아키텍처는 미결정이다. [앱 사용 기록](../features/usage-tracking/spec.md), [집중 모드](../features/vulnerable-periods-and-focus/spec.md) |
 | 수집 범위와 권한 | 행동 로그, 감정, 상황, 메모는 기획상의 후보 데이터다. 최소 필수 항목과 선택 항목, 권한 거부·철회 시 동작, 기록 범위를 정해야 한다. [앱 사용 기록](../features/usage-tracking/spec.md), [감정 및 상황 기록](../features/context-and-emotion-log/spec.md) |
-| 저장·보존·전송 | 목적 제한과 최소 수집은 제안 원칙이다. 로컬 우선 여부, 보존·삭제, 백엔드 동기화, 외부 전송 범위와 동의 방식을 정해야 한다. [제품 원칙](principles.md#p-007-개인정보-보호), [AI 회고](../features/ai-assisted-reflection/spec.md) |
+| 저장·보존·전송 | 사용자가 확정한 관리 앱 식별자 목록의 기기 보관과 삭제는 F-01에서 승인했다. 행동 기록과 다른 기능 데이터의 저장 위치, 보존·삭제, 동기화, 외부 전송과 동의 방식은 검토 대상이다. [F-01 승인 범위](../features/usage-tracking/spec.md#승인된-동작과-검증), [제품 원칙](principles.md#p-007-개인정보-보호), [AI 회고](../features/ai-assisted-reflection/spec.md) |
 | 분석 정의 | 실행 횟수의 기준 이벤트, 세션 경계, 시간대, 허용 오차, 유효 기록·비교 기간·최소 관찰 수·임계값이 미결정이다. [도메인 용어](glossary.md), [분석 기획](../features/pattern-analysis/spec.md) |
 | 개입과 평가 | 개입 강도·접근 제한의 선택과 해제 조건, 개선 단계의 진행 기준을 검토해야 한다. 자기 관찰용 질문의 도입 여부와 BSMAS 등 연구용 척도의 참고 범위는 미결정이다. [집중 모드](../features/vulnerable-periods-and-focus/spec.md), [목표 기획](../features/goals-and-recovery-program/spec.md) |
 | 앱 내 AI | 도입 여부, 호출 계기, 제공자, 모델과 전송 정책이 미결정이다. 주간 리포트 생성 예시가 선택적 확장의 범위에 포함되는지 확인해야 한다. [리포트 기획](../features/progress-report/spec.md), [AI 회고 기획](../features/ai-assisted-reflection/spec.md) |

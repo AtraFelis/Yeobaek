@@ -1,6 +1,6 @@
 # 복수 앱 선택·조회 설계
 
-- [변경 제안](proposal.md) · [변경 명세 r1](spec-delta.md)
+- [변경 제안](proposal.md) · [변경 명세 r1](spec-delta.md) · [명세 동기화](tasks.md#명세-동기화)
 
 ## 선택과 조회
 
