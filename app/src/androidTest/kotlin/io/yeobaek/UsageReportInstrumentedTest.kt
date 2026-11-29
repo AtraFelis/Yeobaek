@@ -14,12 +14,16 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.filters.SdkSuppress
+import io.yeobaek.domain.DayUsage
 import io.yeobaek.domain.DeviceUsage
 import io.yeobaek.domain.EventKind
 import io.yeobaek.domain.Measurement
 import io.yeobaek.domain.ObservedApp
 import io.yeobaek.domain.UsageEvent
+import io.yeobaek.domain.UsagePeriod
+import io.yeobaek.domain.UsageReport
 import io.yeobaek.domain.UsageWindow
+import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -68,24 +72,67 @@ class UsageReportInstrumentedTest {
             assertTrue(getString(R.string.current_period, "2026-11-16", "2026-11-22") in complete)
             assertTrue(getString(R.string.report_zone, "Asia/Seoul") in complete)
             assertEquals(2, complete.count { it == getString(R.string.complete_days, 7, 7) })
-            assertTrue(getString(R.string.daily_average, 10, 7) in complete)
-            assertTrue(getString(R.string.daily_average, 15, 7) in complete)
-            assertTrue(getString(R.string.comparison_totals, 70, 105) in complete)
+            assertTrue(getString(R.string.daily_average, durationMinutes(10), 7) in complete)
+            assertTrue(getString(R.string.daily_average, durationMinutes(15), 7) in complete)
+            val totals = getString(R.string.comparison_totals, durationMinutes(70), durationMinutes(105))
+            assertTrue(totals in complete)
             assertTrue(getString(R.string.comparison_increase, 35) in complete)
 
             tap(activity, R.id.demo_variant)
             val incomplete = reportLines(activity)
             assertTrue(getString(R.string.complete_days, 5, 7) in incomplete)
-            assertTrue(getString(R.string.daily_average, 11, 5) in incomplete)
+            assertTrue(getString(R.string.daily_average, durationMinutes(11), 5) in incomplete)
             assertTrue(incomplete.any { getString(R.string.complete_zero) in it })
             assertTrue(incomplete.any { getString(R.string.reason_no_record) in it })
             assertTrue(incomplete.any { getString(R.string.reason_incomplete_record) in it })
             assertTrue(incomplete.any { getString(R.string.comparison_incomplete_weeks) in it })
             assertFalse(getString(R.string.comparison_increase, 35) in incomplete)
-            assertFalse(getString(R.string.comparison_totals, 70, 105) in incomplete)
+            assertFalse(totals in incomplete)
 
             tap(activity, R.id.close_report)
             assertTrue(reportLines(activity).isEmpty())
+        }
+    }
+
+    @Test fun syntheticSummaryDistinguishesRoundedZeroFromMeasuredZeroAndMissing() {
+        val app = ObservedApp("synthetic.example", "Example")
+        val previousMonday = LocalDate.of(2026, 11, 9)
+        val zone = ZoneId.of("Asia/Seoul")
+        fun week(firstDay: LocalDate, firstMillis: Long, validDays: Int = 7): UsagePeriod =
+            UsagePeriod.synthetic(
+                app,
+                UsageWindow.days(firstDay, firstDay.plusWeeks(1), zone),
+                List(validDays) { day ->
+                    DayUsage(firstDay.plusDays(day.toLong()), Measurement.Complete(if (day == 0) firstMillis else 0L))
+                },
+            )
+
+        withActivity { activity ->
+            val currentMonday = previousMonday.plusWeeks(1)
+            onMain {
+                activity.findViewById<UsageReportView>(R.id.report_content).show(
+                    UsageReport(week(currentMonday, 0L), week(previousMonday, 20_000L)),
+                )
+            }
+            val comparison = reportLines(activity)
+            val roundedZero = "0분으로 반올림 (30초 미만)"
+            val exactZero = durationMinutes(0)
+            assertEquals(
+                listOf(
+                    getString(R.string.daily_average, roundedZero, 7),
+                    getString(R.string.daily_average, exactZero, 7),
+                    getString(R.string.comparison_totals, roundedZero, exactZero),
+                ),
+                comparison.filter { it.startsWith("이 기간의 일평균") || it.startsWith("이전 주 총계") },
+            )
+            assertTrue(getString(R.string.comparison_rounded_decrease) in comparison)
+
+            onMain {
+                activity.findViewById<UsageReportView>(R.id.report_content).show(UsageReport(week(currentMonday, 0L, 0)))
+            }
+            val missing = reportLines(activity)
+            assertTrue(getString(R.string.average_unavailable) in missing)
+            assertFalse(missing.any { exactZero in it || roundedZero in it })
         }
     }
 
@@ -262,6 +309,8 @@ class UsageReportInstrumentedTest {
     }
 
     private fun getString(id: Int, vararg args: Any): String = context.getString(id, *args)
+
+    private fun durationMinutes(minutes: Long): String = getString(R.string.duration_minutes, minutes)
 
     private fun setUsageAccess(mode: String) {
         shell("appops set " + context.packageName + " GET_USAGE_STATS " + mode)

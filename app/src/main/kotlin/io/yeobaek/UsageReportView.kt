@@ -44,8 +44,8 @@ internal class UsageReportView(context: Context) : LinearLayout(context) {
             is WeeklyComparison.Available -> {
                 line(context.getString(
                     R.string.comparison_totals,
-                    roundedMinutes(comparison.previousMillis),
-                    roundedMinutes(comparison.currentMillis),
+                    summaryDuration(comparison.previousMillis, roundedMinutes(comparison.previousMillis)),
+                    summaryDuration(comparison.currentMillis, roundedMinutes(comparison.currentMillis)),
                 ))
                 line(change(comparison.differenceMillis))
             }
@@ -68,10 +68,18 @@ internal class UsageReportView(context: Context) : LinearLayout(context) {
         line(if (average == null) {
             context.getString(R.string.average_unavailable)
         } else {
-            context.getString(R.string.daily_average, average.displayMinutes, average.validDays)
+            context.getString(
+                R.string.daily_average,
+                summaryDuration(average.totalMillis, average.displayMinutes),
+                average.validDays,
+            )
         })
         period.days.forEach { line(context.getString(R.string.date_and_measurement, it.date.toString(), measurement(it.measurement))) }
     }
+
+    private fun summaryDuration(millis: Long, minutes: Long): String =
+        if (millis > 0 && minutes == 0L) context.getString(R.string.duration_rounded_zero)
+        else context.getString(R.string.duration_minutes, minutes)
 
     private fun measurement(measurement: Measurement): String = when (measurement) {
         is Measurement.Complete -> {
